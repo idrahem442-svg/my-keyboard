@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>iPhone Pro Keyboard</title>
+
+<style>
+:root {
+    --ios-bg: #1c1c1e;
+    --key-bg: #3a3a3c;
+    --key-text: #ffffff;
+    --key-shadow: #000000;
+    --accent: #007aff;
+    --special-key: #2c2c2e;
+}
+
+body {
+    margin: 0;
+    padding: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    background-color: #000;
+    color: white;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    height: 100vh;
+    overflow: hidden;
+}
+
+/* شاشة العرض */
+.display-area {
+    width: 100%;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding-bottom: 250px; /* مكان للكيبورد */
+}
+
+textarea {
+    width: 90%;
+    height: 150px;
+    background: transparent;
+    border: none;
+    color: white;
+    font-size: 24px;
+    text-align: right;
+    outline: none;
+    resize: none;
+}
+
+/* حاوية الكيبورد */
+.keyboard {
+    position: fixed;
+    bottom: 0;
+    width: 100%;
+    max-width: 500px;
+    background: rgba(25, 25, 25, 0.95);
+    backdrop-filter: blur(25px);
+    -webkit-backdrop-filter: blur(25px);
+    padding: 10px 0 40px 0;
+    border-top: 0.5px solid rgba(255, 255, 255, 0.15);
+    border-radius: 20px 20px 0 0;
+    box-shadow: 0 -5px 20px rgba(0,0,0,0.5);
+}
+
+.row {
+    display: flex;
+    justify-content: center;
+    gap: 5px;
+    margin-bottom: 10px;
+    padding: 0 6px;
+}
+
+/* تصميم المفتاح */
+.key {
+    flex: 1;
+    height: 45px;
+    background: var(--key-bg);
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    font-weight: 400;
+    cursor: pointer;
+    user-select: none;
+    box-shadow: 0 1px 0 var(--key-shadow);
+    transition: background 0.05s, transform 0.05s;
+}
+
+.key:active {
+    background: #636366;
+    transform: scale(0.96);
+}
+
+/* المفاتيح الخاصة */
+.key.special {
+    background: var(--special-key);
+    font-size: 14px;
+}
+
+.key.delete {
+    flex: 1.5;
+    background: #48484a;
+}
+
+.key.space {
+    flex: 5;
+}
+
+.key.mode-btn {
+    background: var(--accent);
+    flex: 2;
+    font-weight: bold;
+}
+
+/* تذييل الحقوق */
+.footer {
+    text-align: center;
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.3);
+    margin-top: 10px;
+}
+
+.footer strong {
+    color: rgba(255, 255, 255, 0.6);
+}
+</style>
+</head>
+<body>
+
+<div class="display-area">
+    <textarea id="output" placeholder="ابدأ الكتابة..." readonly></textarea>
+</div>
+
+<div class="keyboard">
+    <div class="row">
+        <div class="key mode-btn" onclick="toggleMode()" id="modeBtn">رموز</div>
+    </div>
+
+    <div id="keysContainer"></div>
+
+    <div class="row">
+        <div class="key special" onclick="clearAll()">CLEAR</div>
+        <div class="key space" onclick="addChar(' ')">space</div>
+        <div class="key special delete" id="deleteBtn">⌫</div>
+    </div>
+
+    <div class="footer">
+        عمل وإنتاج: <strong>إبراهيم الفيفي</strong>
+    </div>
+</div>
+
+<script>
+let mode = "ar";
+let text = "";
+let deleteInterval;
+
+const arToSymbol = {
+    "ا":"•","ب":"••","ت":"•••","ث":"••••","ج":"○","ح":"●","خ":"◉",
+    "د":"─","ذ":"──","ر":"/","ز":"\\","س":"∧","ش":"∨","ص":"⟐",
+    "ض":"□","ط":"■","ظ":"△","ع":"▲","غ":"◇","ف":"◆","ق":"◎",
+    "ك":"+","ل":"×","م":"#","ن":"@","ه":"%","و":"&","ي":"$"
+};
+
+const symbolToAr = Object.fromEntries(Object.entries(arToSymbol).map(([k,v])=>[v,k]));
+
+const layoutAr = [
+    ["ا","ب","ت","ث","ج","ح","خ"],
+    ["د","ذ","ر","ز","س","ش","ص"],
+    ["ض","ط","ظ","ع","غ","ف","ق"],
+    ["ك","ل","م","ن","ه","و","ي"]
+];
+
+const layoutSym = [
+    ["•","••","•••","••••","○","●","◉"],
+    ["─","──","/","\\","∧","∨","⟐"],
+    ["□","■","△","▲","◇","◆","◎"],
+    ["+","×","#","@","%","&","$"]
+];
+
+function render() {
+    const container = document.getElementById("keysContainer");
+    container.innerHTML = "";
+    let currentLayout = (mode === "ar") ? layoutAr : layoutSym;
+
+    currentLayout.forEach(rowItems => {
+        let rowDiv = document.createElement("div");
+        rowDiv.className = "row";
+        rowItems.forEach(char => {
+            let keyDiv = document.createElement("div");
+            keyDiv.className = "key";
+            keyDiv.innerText = char;
+            keyDiv.onclick = () => pressKey(char);
+            rowDiv.appendChild(keyDiv);
+        });
+        container.appendChild(rowDiv);
+    });
+}
+
+function pressKey(char) {
+    if(mode === "ar") {
+        text += arToSymbol[char] || char;
+    } else {
+        text += symbolToAr[char] || char;
+    }
+    update();
+}
+
+function addChar(c) {
+    text += c;
+    update();
+}
+
+// وظيفة الحذف حرف بحرف
+function backspace() {
+    if (text.length > 0) {
+        text = text.substring(0, text.length - 1);
+        update();
+    }
+}
+
+function clearAll() {
+    text = "";
+    update();
+}
+
+function update() {
+    const output = document.getElementById("output");
+    output.value = text;
+    output.scrollTop = output.scrollHeight; // النزول لآخر النص تلقائياً
+}
+
+function toggleMode() {
+    mode = (mode === "ar") ? "sym" : "ar";
+    document.getElementById("modeBtn").innerText = (mode === "ar") ? "رموز" : "عربي";
+    render();
+}
+
+// منطق الحذف الاحترافي (ضغط مطول + حرف بحرف)
+const deleteBtn = document.getElementById("deleteBtn");
+
+const startDeleting = () => {
+    backspace();
+    deleteInterval = setInterval(backspace, 100); // يحذف بسرعة عند الاستمرار
+};
+
+const stopDeleting = () => {
+    clearInterval(deleteInterval);
+};
+
+deleteBtn.addEventListener("mousedown", startDeleting);
+deleteBtn.addEventListener("mouseup", stopDeleting);
+deleteBtn.addEventListener("mouseleave", stopDeleting);
+
+// لدعم شاشات اللمس
+deleteBtn.addEventListener("touchstart", (e) => {
+    e.preventDefault();
+    startDeleting();
+});
+deleteBtn.addEventListener("touchend", stopDeleting);
+
+render();
+</script>
+
+</body>
+</html>
